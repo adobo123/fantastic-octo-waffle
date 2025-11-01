@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Continuous Anagram Challenge</title>
+    <style>
+        /* Define a custom font and background theme */
+        @import url('https://fonts.googleapis.com/css2?family=Changa:wght@600&display=swap');
+
+        :root {
+            --orange-bg: #FF8C00; /* Dark Orange */
+            --tile-color: #FFA500; /* Bright Orange */
+            --dark-text: #333;
+            --light-text: #fff;
+            --success-color: #2ECC71;
+            --fail-color: #E74C3C;
+            --timer-color: #F39C12;
+        }
+
+        body {
+            font-family: 'Changa', sans-serif;
+            background-color: var(--orange-bg);
+            color: var(--light-text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+            text-align: center;
+            overflow-x: hidden; /* Ensure no horizontal scrolling */
+            position: relative;
+        }
+
+        /* Stylistic "SIGN" in the background */
+        body::before {
+            content: "SIGN";
+            position: fixed; /* Use fixed for better stability */
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-25deg);
+            font-size: clamp(10rem, 30vw, 25rem);
+            font-weight: bold;
+            color: rgba(0, 0, 0, 0.08);
+            z-index: -1;
+            user-select: none;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        h1 {
+            font-size: clamp(2rem, 5vw, 4rem);
+            margin-top: 10px;
+            margin-bottom: 5px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            z-index: 1;
+        }
+
+        #game-container {
+            background-color: rgba(0, 0, 0, 0.1);
+            border-radius: 15px;
+            padding: clamp(15px, 5vw, 30px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            max-width: 450px;
+            width: 95%;
+            margin-bottom: 20px;
+            z-index: 1;
+        }
+        
+        #timer {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: var(--timer-color);
+            margin-bottom: 15px;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+        }
+
+        #prompt {
+            font-size: 1.25rem;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+
+        #board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: clamp(10px, 3vw, 15px);
+            margin-bottom: 25px;
+        }
+
+        .tile {
+            background-color: var(--tile-color);
+            color: var(--dark-text);
+            /* Use padding for size and clamp for font scale */
+            padding: clamp(15px, 5vw, 20px) 0; 
+            font-size: clamp(1.2rem, 5vw, 2.5rem);
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.15s ease-out, background-color 0.15s ease-out, box-shadow 0.15s ease-out;
+            border: none;
+            box-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.2);
+        }
+
+        .tile:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 0 rgba(0, 0, 0, 0.25);
+        }
+
+        .tile:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 0 rgba(0, 0, 0, 0.3);
+        }
+
+        .selected {
+            background-color: var(--success-color);
+            color: var(--light-text);
+            transform: scale(1.05);
+            box-shadow: 0 8px 10px rgba(46, 204, 113, 0.5);
+        }
+
+        #message {
+            min-height: 2em;
+            margin-top: 15px;
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .win-message {
+            color: var(--success-color);
+            font-size: 2rem !important;
+            animation: pulse 0.5s infinite alternate;
+        }
+
+        .loss-message {
+            color: var(--fail-color);
+            font-size: 2rem !important;
+            animation: shake 0.5s;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.05); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+
+        #controls {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap; /* Allow buttons to wrap on small screens */
+            justify-content: center;
+            margin-top: 15px;
+        }
+
+        .control-button {
+            background-color: var(--dark-text);
+            color: var(--light-text);
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 3px 0 0 rgba(0, 0, 0, 0.5);
+            min-width: 120px;
+        }
+
+        .control-button:hover {
+            background-color: #555;
+        }
+
+        .control-button:active {
+            transform: translateY(2px);
+            box-shadow: none;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>The Anagram Challenge</h1>
+
+    <div id="game-container">
+        <div id="timer">15</div>
+        <div id="prompt">Rearrange the letters to form a valid four-letter word.</div>
+
+        <div id="board">
+            <!-- Tiles will be inserted here by JavaScript -->
+        </div>
+
+        <div id="message">Click two letters to swap their positions.</div>
+    </div>
+
+    <div id="controls">
+        <button id="restart-word-button" class="control-button">Restart Word</button>
+        <button id="new-puzzle-button" class="control-button">New Puzzle</button>
+    </div>
+
+    <script>
+        // Global game state and constants
+        const WORDS_LIST = [
+            "SIGN", "GAME", "WORD", "LUCK", "PLAY",
+            "CASH", "DOOR", "TOWN", "FIRE", "JUMP",
+            "KIND", "HOPE", "NEST", "RING", "STAR"
+        ];
+        
+        let TARGET_WORD = "";
+        let currentLetters = [];
+        let selectedTile = null;
+        let isSolved = false;
+        let timerId = null;
+        let timeLeft = 15;
+        
+        const boardElement = document.getElementById('board');
+        const messageElement = document.getElementById('message');
+        const timerElement = document.getElementById('timer');
+        const restartWordButton = document.getElementById('restart-word-button');
+        const newPuzzleButton = document.getElementById('new-puzzle-button');
+        const GAME_TIME = 15;
+        const NEXT_PUZZLE_DELAY = 1500; // 1.5 seconds
+
+        // Utility function to shuffle an array (Fisher-Yates algorithm)
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+        
+        // --- Timer Functions ---
+        function startTimer() {
+            clearInterval(timerId);
+            timeLeft = GAME_TIME;
+            timerElement.textContent = timeLeft;
+
+            timerId = setInterval(() => {
+                timeLeft--;
+                timerElement.textContent = timeLeft;
+
+                if (timeLeft <= 5) {
+                    timerElement.style.color = 'var(--fail-color)';
+                } else {
+                    timerElement.style.color = 'var(--timer-color)';
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerId);
+                    gameOver();
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            clearInterval(timerId);
+        }
+
+        function gameOver() {
+            isSolved = true;
+            stopTimer();
+            messageElement.textContent = `GAME OVER SIGNEE! The word was: ${TARGET_WORD}`;
+            messageElement.classList.remove('win-message');
+            messageElement.classList.add('loss-message');
+            disableTiles();
+        }
+        
+        // --- Board Functions ---
+        function renderBoard() {
+            boardElement.innerHTML = '';
+            currentLetters.forEach((letter, index) => {
+                const tile = document.createElement('div');
+                tile.className = 'tile';
+                tile.textContent = letter;
+                tile.setAttribute('data-index', index);
+                tile.addEventListener('click', () => handleTileClick(tile, index));
+                boardElement.appendChild(tile);
+            });
+        }
+        
+        function disableTiles() {
+            document.querySelectorAll('.tile').forEach(tile => {
+                tile.style.cursor = 'default';
+                tile.removeEventListener('click', tile.clickListener); // Clean up listeners if stored
+            });
+        }
+
+        function handleTileClick(tile, index) {
+            if (isSolved || timeLeft <= 0) return;
+
+            if (selectedTile === tile) {
+                // Deselect if clicking the same tile
+                tile.classList.remove('selected');
+                selectedTile = null;
+            } else if (selectedTile) {
+                // Second click: Perform swap
+                swapTiles(selectedTile, tile);
+                
+                // Clear selection
+                selectedTile.classList.remove('selected');
+                selectedTile = null;
+                
+                checkWinCondition();
+            } else {
+                // First click: Select the tile
+                tile.classList.add('selected');
+                selectedTile = tile;
+            }
+        }
+
+        function swapTiles(tileA, tileB) {
+            const indexA = parseInt(tileA.getAttribute('data-index'));
+            const indexB = parseInt(tileB.getAttribute('data-index'));
+
+            // Swap letters in the currentLetters array
+            [currentLetters[indexA], currentLetters[indexB]] = [currentLetters[indexB], currentLetters[indexA]];
+
+            // Re-render the board to update the display
+            renderBoard();
+        }
+
+        // 4. Win condition check
+        function checkWinCondition() {
+            const currentWord = currentLetters.join('');
+            if (currentWord === TARGET_WORD) {
+                isSolved = true;
+                stopTimer();
+                messageElement.textContent = `That's correct SIGNEE!`;
+                messageElement.classList.remove('loss-message');
+                messageElement.classList.add('win-message');
+                disableTiles();
+                
+                // Automatically proceed to the next puzzle
+                setTimeout(startNewPuzzle, NEXT_PUZZLE_DELAY);
+                
+            } else {
+                messageElement.textContent = 'Click two letters to swap their positions.';
+                messageElement.classList.remove('win-message', 'loss-message');
+            }
+        }
+
+        // --- Game Setup Functions ---
+        
+        // Sets up a new word and scrambles it
+        function setupNewWord(newWord) {
+            TARGET_WORD = newWord;
+            currentLetters = TARGET_WORD.split('');
+            
+            let shuffled = shuffleArray([...currentLetters]);
+            while (shuffled.join('') === TARGET_WORD) { // Ensure it's not solved initially
+                shuffled = shuffleArray(shuffled);
+            }
+            currentLetters = shuffled;
+        }
+
+        // Starts a brand new puzzle with a random word
+        function startNewPuzzle() {
+            isSolved = false;
+            
+            const randomIndex = Math.floor(Math.random() * WORDS_LIST.length);
+            setupNewWord(WORDS_LIST[randomIndex]);
+
+            // Reset UI state
+            selectedTile = null;
+            messageElement.textContent = 'Click two letters to swap their positions.';
+            messageElement.classList.remove('win-message', 'loss-message');
+            
+            renderBoard();
+            startTimer();
+        }
+        
+        // Restarts the current word, scrambling it again
+        function restartCurrentWord() {
+            if (isSolved) {
+                // If solved, starting the next game is more appropriate
+                startNewPuzzle();
+                return;
+            }
+            isSolved = false;
+            
+            // Re-scramble the *existing* TARGET_WORD
+            setupNewWord(TARGET_WORD);
+
+            // Reset UI state
+            selectedTile = null;
+            messageElement.textContent = 'Click two letters to swap their positions.';
+            messageElement.classList.remove('win-message', 'loss-message');
+            
+            renderBoard();
+            startTimer();
+        }
+
+
+        // --- Event Listeners ---
+        restartWordButton.addEventListener('click', restartCurrentWord);
+        newPuzzleButton.addEventListener('click', startNewPuzzle);
+        
+        // Initialize the game when the window loads
+        window.onload = startNewPuzzle;
+    </script>
+
+</body>
+</html>
+
